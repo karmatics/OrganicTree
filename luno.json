@@ -1,0 +1,50 @@
+{
+  "name": "OrganicTree",
+  "version": "1.1.0",
+  "description": "Procedural organic tree generator (Three.js): growth skeleton + pipe-model thickness + tube meshing, driven by sliders. Elf house retired.",
+  "type": "luno-web-app",
+  "mainClass": "OrganicTree",
+  "entrypoint": {
+    "file": "OrganicTree.js",
+    "class": "OrganicTree",
+    "method": "run"
+  },
+  "main": [
+    "TreeGenerator.js",
+    "TreeMesher.js",
+    "OrganicTree.js"
+  ],
+  "slices": {
+    "viewer": {
+      "files": [
+        "TreeGenerator.js",
+        "TreeMesher.js",
+        "OrganicTree.js"
+      ],
+      "description": "Procedural tree (OrganicTree.buildInto returns group + skeleton)"
+    }
+  },
+  "library": [
+    "DomBasics.js",
+    "UITools.js",
+    "ThreeJSLoader.js",
+    "ModelLoader.js"
+  ],
+  "styles": [
+    "basic3d.css"
+  ],
+  "visibilitySets": {
+    "basic3d-lean": [
+      "OrganicTree/luno.json",
+      "OrganicTree/OrganicTree.js",
+      "OrganicTree/TreeGenerator.js",
+      "OrganicTree/TreeMesher.js",
+      "OrganicTree/docs/TREE_ALGORITHM.html",
+      "OrganicTree/basic3d.css",
+      "OrganicTree/index.html"
+    ]
+  },
+  "processedCountSinceCheckpoint": 0,
+  "lastCheckpointTime": "2026-12-09T07:53:37.466Z",
+  "pendingCheckpointDescription": "Step 1: tree skeleton generator + pipe model + tube mesher + slider UI; elf house removed from scene"
+}

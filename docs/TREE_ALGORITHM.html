@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>OrganicTree - algorithm notes</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 860px; margin: 24px auto; padding: 0 16px; line-height: 1.5; color: #1f2328; }
+    code { background: #eef1f4; padding: 1px 4px; border-radius: 3px; }
+    table { border-collapse: collapse; width: 100%; font-size: 14px; }
+    td, th { border: 1px solid #d0d7de; padding: 4px 8px; text-align: left; vertical-align: top; }
+    h2 { margin-top: 28px; border-bottom: 1px solid #d0d7de; padding-bottom: 4px; }
+  </style>
+</head>
+<body>
+<h1>OrganicTree - algorithm notes</h1>
+<p>Goal: oak-like trees whose limbs and roots visibly grow out of the trunk, with sliders for regularity, curviness, age and environment. Elf-house code is retired; treehouses will attach later through the skeleton (see Extension points).</p>
+
+<h2>Pipeline (each stage is independent)</h2>
+<ol>
+  <li><b>Params</b> - <code>TreeGenerator.SPEC</code> is the single parameter table (key, range, default, help). The slider UI and these docs both come from it.</li>
+  <li><b>Skeleton growth</b> - <code>TreeGenerator.generate()</code>. Branches are grown breadth-first by branching order, so big limbs claim space before twigs.</li>
+  <li><b>Pipe-model thickness</b> - radii computed from tips downward: parent area = sum of child areas (r^exponent), plus a small per-metre taper. Then the whole tree is rescaled so the trunk equals the Trunk radius slider.</li>
+  <li><b>Meshing</b> - <code>TreeMesher.build()</code>: Catmull-Rom tube per branch, parallel-transport frames, flared collars, hemispherical fork caps, base buttressing, merged into one BufferGeometry.</li>
+  <li><b>Scene/UI</b> - <code>OrganicTree.js</code>: lights, shadows, ground, sliders, presets, JSON export.</li>
+</ol>
+
+<h2>Skeleton data model</h2>
+<p>Node: <code>{p:[x,y,z], parent, branch, order, kind(0 wood, 1 root), seg, t, r, a, leaf, rootGroup}</code>. Branch: <code>{idx, bid, order, kind, parentNode, nodes[], forkEnd}</code>. Child branches always have larger node indices than their parent nodes, which lets the pipe model run as a single reverse loop.</p>
+
+<h2>Growth rules (per branch)</h2>
+<ul>
+  <li><b>Steering per segment:</b> coherent value-noise wander (curviness x irregularity) + tropism (uprightness raises tips toward light, sag droops long horizontal limbs, both stronger toward the tip) + soft pull into the crown envelope + ground avoidance + clearance repulsion + optional damage kink.</li>
+  <li><b>Two ways to branch:</b> side branches along the limb (phyllotaxis: golden-angle azimuth), and a terminal fork where the limb ends and splits into children. The trunk's terminal fork with N children is the oak crown fork. With apical control 0 all children are equal (decurrent); at 1 child 0 becomes a straight leader and the rest become weak laterals (excurrent).</li>
+  <li><b>Age:</b> orders are born in sequence (trunk, limbs, sub-limbs, twigs) and fade in, so Age doubles as a growth animation.</li>
+</ul>
+
+<h2>Determinism</h2>
+<p>Every random value is <code>hash(seed, branchId, slot, channel)</code>; child branch ids are hashes of the parent id and slot. Sliders therefore only change what they influence; the tree does not reshuffle. Noise along a branch is 1-D value noise keyed by branch id.</p>
+
+<h2>Collision and crown</h2>
+<p>Nodes go into a spatial hash (0.75 m cells). Each new node is repelled from nodes of other branches (same kind) closer than the sum of estimated radii plus a margin. Exempt: the first stretch of a child branch (it is still leaving its parent) and the last 8 nodes of its own branch. A tip that stays tightly packed for 3 steps is pruned. The crown is a superellipsoid; outside 0.8 it pulls inward and outside a threshold the tip is pruned. Environment hooks: <code>env.groundY(x,z)</code> and <code>env.obstacleSDF([x,y,z])</code> are already honoured by the generator.</p>
+
+<h2>Roots</h2>
+<p>Same node machinery with kind=1. They start inside the trunk, run outward while following the ground height, dive below the surface near their tips, and branch once. Their radii come from a separate pipe-model pass normalised to the Root thickness slider.</p>
+
+<h2>Parameter groups</h2>
+<table>
+<tr><th>Group</th><th>What it controls</th></tr>
+<tr><td>Seed and Character</td><td>seed, age, irregularity (master randomness), curviness, damage kinks</td></tr>
+<tr><td>Trunk</td><td>bole height, radius, lean, low limbs</td></tr>
+<tr><td>Limbs and Forks</td><td>limb count, apical control, fork angle/count, side-branch density/angle/start, tip shortening</td></tr>
+<tr><td>Size and Detail</td><td>limb length, length ratio per level, branching levels, segment length</td></tr>
+<tr><td>Shape forces</td><td>uprightness (negative = weeping), sag</td></tr>
+<tr><td>Crown envelope</td><td>width, height, base height, squareness, confinement</td></tr>
+<tr><td>Thickness</td><td>pipe exponent, taper, tip radius, junction flare, bark ridges</td></tr>
+<tr><td>Roots and base</td><td>count, length, thickness, branching, trunk base flare</td></tr>
+<tr><td>Space</td><td>branch clearance</td></tr>
+<tr><td>Foliage preview</td><td>leaf clump size and coverage (placeholder foliage)</td></tr>
+</table>
+
+<h2>Extension points</h2>
+<ul>
+  <li><b>Treehouse anchors:</b> after a rebuild the skeleton is at <code>window.basic3d.skeleton</code>. Good platform sites are nodes of order 0-2 with large <code>r</code> and a near-horizontal local tangent; <code>nodes[i].p</code> and <code>nodes[i].r</code> give position and clearance.</li>
+  <li><b>Environment (step 3):</b> terrain, boulders, wind and light bias plug in through <code>OrganicTree.envFields</code> and the generator <code>env</code> argument.</li>
+  <li><b>Surface (step 2):</b> replace TreeMesher junction handling with a smooth-union distance field; the skeleton and radii stay as they are.</li>
+</ul>
+
+<h2>Known limits of step 1</h2>
+<ul>
+  <li>Junctions are tubes with collars and caps, not a single melted surface.</li>
+  <li>Thickness is unknown while growing, so clearance uses estimated radii; thick limbs can still graze each other.</li>
+  <li>No light competition yet, so interior self-pruning in dense crowns is approximated by the crown envelope only.</li>
+</ul>
+
+<h2>Changelog</h2>
+<ul>
+  <li>Step 1: generator, pipe model, tube mesher, slider UI, presets, JSON export, docs. Elf house removed from scene (Simple3dShapes.js left unreferenced).</li>
+</ul>
+</body>
+</html>
